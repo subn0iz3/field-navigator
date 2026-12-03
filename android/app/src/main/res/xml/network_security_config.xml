@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The controller speaks plain HTTP on :3001 at a user-chosen LAN address, so
+  cleartext is permitted globally. A domain-config cannot scope it: domains
+  match host names by suffix and have no CIDR support.
+  (No double hyphens in this comment: aapt rejects the file.)
+-->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true"/>
+</network-security-config>

@@ -1,0 +1,35 @@
+{
+  "name": "control4-field-navigator",
+  "version": "0.2.0",
+  "private": true,
+  "description": "A Control4 navigator for field troubleshooting, on a laptop or an Android phone. Pairs with a controller the way a TR2 / NEEO hardware remote does. Not affiliated with Control4, ADI, Snap One or NEEO.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/server/bridge.ts",
+    "pair": "tsx src/cli/bringup.ts",
+    "rooms": "tsx src/cli/setup.ts --list",
+    "bind": "tsx src/cli/setup.ts",
+    "snapshot": "tsx src/cli/snapshot.ts --all",
+    "verify:udp": "tsx src/cli/udpverify.ts",
+    "verify:list": "tsx src/cli/listverify.ts",
+    "test": "tsx --test test/*.test.ts",
+    "build:sea": "node scripts/build-sea.mjs",
+    "release": "node scripts/build-sea.mjs --release"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.6.0",
+    "@noble/hashes": "^1.5.0",
+    "esbuild": "^0.28.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.2.0",
+    "postject": "^1.0.0-alpha.6",
+    "puppeteer-core": "^25.7.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

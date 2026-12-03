@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+  The page renders layout XML from the controller. Should any of it ever get
+  through as markup, this keeps it from running: scripts come from app.js only
+  (no inline handlers, no eval), and nothing here may fetch from another host.
+  Styles are inline by design; images come from the bridge, from data: URIs
+  (decoded glyphs) or, on Android, straight from the controller over http.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: http:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Field Navigator</title>
+<style>
+  :root { color-scheme: dark; }
+  /* width:100% plus padding must not overflow on a narrow phone. */
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin:0; background:#0d0d0f; color:#e8e8ea;
+         font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px;
+           border-bottom:1px solid #26262b; flex-wrap:wrap; }
+  h1 { font-size:15px; font-weight:600; margin:0; letter-spacing:.01em; }
+  .status { font-size:12px; color:#9b9ba3; font-variant-numeric:tabular-nums; }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%;
+         background:#3fb950; margin-right:6px; vertical-align:middle; }
+  .dot.bad { background:#f85149; }
+  main { display:flex; gap:28px; padding:24px; align-items:flex-start; flex-wrap:wrap; }
+  .device { background:#17171b; border:1px solid #2a2a30; border-radius:14px; padding:16px;
+            display:flex; flex-direction:column; align-items:center; gap:12px;
+            max-width:512px; }
+  /* The fixed 480x800 panel is scaled to fit; see fitPanel() in app.ts. */
+  .panel-wrap { transform-origin: top left; }
+  .panel { touch-action: manipulation; -webkit-user-select:none; user-select:none;
+           -webkit-touch-callout:none; }
+
+  /* Only useful where the tooling is actually collapsible. */
+  #tools { display:none; margin-left:auto; }
+  @media (max-width: 900px) { #tools { display:inline-block; } }
+  aside { min-width:250px; max-width:340px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em;
+       color:#8b8b93; margin:0 0 8px; font-weight:600; }
+  select, button.ctl { background:#1e1e24; color:#e8e8ea; border:1px solid #34343c;
+          border-radius:7px; padding:6px 10px; font-size:13px; font-family:inherit; }
+  button.ctl { cursor:pointer; }
+  button.ctl:hover { background:#2a2a32; }
+  /* Laid out like the hardware: MUTE / HOME / POWER across the top, BACK and
+     MENU above and below the d-pad, volume rocker left, channel rocker right.
+     `min-width:0` stops the grid's min-content width widening the column. */
+  .keypad { display:grid; grid-template-columns:repeat(5,1fr); gap:6px;
+            width:100%; max-width:480px; min-width:0;
+            grid-template-areas:
+              "mute    .     home  .      power"
+              ".       .     back  .      ."
+              "volup   .     up    .      chup"
+              "voldown left  ok    right  chdown"
+              ".       .     down  .      ."
+              ".       .     menu  .      ."
+              "extra   extra extra extra  extra"; }
+  /* Keys the controller sends beyond the fourteen known ones. */
+  .keypad .extra { grid-area:extra; }
+  .keypad button { background:#1e1e24; border:1px solid #34343c; color:#d5d5da;
+                   border-radius:7px; padding:9px 4px; font-size:11px; cursor:pointer;
+                   min-height:40px; touch-action:manipulation; -webkit-user-select:none;
+                   user-select:none; }
+  .keypad button:hover { background:#2a2a32; }
+  .keypad button:active { background:#3a3a44; }
+  #log { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px;
+         line-height:1.55; color:#9b9ba3; margin-top:10px; max-height:260px;
+         overflow:auto; white-space:pre-wrap; word-break:break-word; }
+  #log .ok { color:#3fb950; } #log .err { color:#f85149; }
+  /* Phones and small tablets: the tools pane folds behind a toggle; the hard
+     keys stay with the screen. */
+  @media (max-width: 900px) {
+    header { padding:8px 12px calc(8px + env(safe-area-inset-top)); gap:10px; }
+    h1 { display:none; }
+    /* `main` gets exactly the height the header leaves; fitPanel measures it. */
+    body { display:flex; flex-direction:column; min-height:100dvh; }
+    main { flex:1; display:flex; align-items:center; justify-content:center;
+           padding:0; gap:0; }
+    /* Width usually binds on a phone; centre vertically. */
+    .device { background:#000; border:0; border-radius:0;
+              padding:0 6px calc(6px + env(safe-area-inset-bottom));
+              gap:8px; justify-content:center; width:100%; max-width:none; }
+    .keypad button { min-height:44px; font-size:12px; }
+    /* One line, truncated; the dot still shows connection state. */
+    header .status { font-size:11px; white-space:nowrap; overflow:hidden;
+                     text-overflow:ellipsis; max-width:60vw; }
+    #screenName { display:none; }
+    aside { display:none; max-width:none; padding:14px;
+            padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
+    body.tools aside { display:block; }
+    body.tools .device { display:none; }
+    /* The tools pane pins to the top rather than centring. */
+    body.tools main { align-items:flex-start; }
+    #log { max-height:none; }
+  }
+  /* Landscape phone: keys beside the screen, not under it. */
+  @media (max-width: 900px) and (orientation: landscape) {
+    .device { flex-direction:row; align-items:center; }
+    .keypad { width:auto; max-width:40vw;
+              grid-template-columns:repeat(auto-fit,minmax(58px,1fr)); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Field Navigator</h1>
+  <span class="status"><span class="dot" id="dot"></span><span id="status">connecting…</span></span>
+  <span class="status" id="screenName"></span>
+  <button class="ctl" id="tools" aria-expanded="false">Tools</button>
+</header>
+<main>
+  <div class="device">
+    <div class="panel-wrap"><div class="panel" id="panel"></div></div>
+    <!-- The remote's physical buttons, kept with the screen as on the hardware. -->
+    <div class="keypad" id="keypad"></div>
+  </div>
+  <aside>
+    <div id="build" class="status" style="display:block;margin-bottom:4px"></div>
+    <div class="status" style="display:block;margin-bottom:12px">Independent project, not affiliated with Control4, ADI, Snap One or NEEO.<br>Source (AGPL-3.0): github.com/subn0iz3/field-navigator</div>
+    <h2>Screen</h2>
+    <select id="screens"></select>
+    <button class="ctl" id="refresh">Reload GUI</button>
+    <button class="ctl" id="browse">Browse rooms</button>
+    <button class="ctl" id="forget" title="Forget this controller and start over">Change controller</button>
+    <h2 style="margin-top:18px">Activity</h2>
+    <div id="log"></div>
+  </aside>
+</main>
+<!-- Relative and NOT type="module": the Android shell loads this page over
+     file://, where an absolute src hits the filesystem root and a module script
+     fails its CORS check, both silently. -->
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Proposes updates for the SHA-pinned actions in .github/workflows and for npm
+# packages. Weekly, grouped, so it stays a handful of PRs.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development

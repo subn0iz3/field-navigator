@@ -1,0 +1,57 @@
+plugins { id "com.android.application" }
+
+// Release signing comes from android/keystore.properties (gitignored). Without
+// it debug still builds; Gradle alone would emit app-release-unsigned.apk, so
+// scripts/build-android.mjs refuses `--release` when the file is missing.
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+  keystoreProps.load(new FileInputStream(keystorePropsFile))
+}
+
+android {
+  namespace "io.github.subn0iz3.fieldnavigator"
+  compileSdk 34
+
+  defaultConfig {
+    applicationId "io.github.subn0iz3.fieldnavigator"
+    // 26 is the floor for the WebView APIs used here and covers Android 8 up.
+    minSdk 26
+    targetSdk 34
+    // Passed in by scripts/build-android.mjs from package.json; the fallbacks
+    // are for running gradle directly.
+    versionCode Integer.parseInt(project.findProperty("versionCode") ?: "1")
+    versionName project.findProperty("versionName") ?: "0.0.0-dev"
+  }
+
+  signingConfigs {
+    if (keystorePropsFile.exists()) {
+      release {
+        storeFile file(keystoreProps["storeFile"])
+        storePassword keystoreProps["storePassword"]
+        keyAlias keystoreProps["keyAlias"]
+        keyPassword keystoreProps["keyPassword"]
+      }
+    }
+  }
+
+  buildTypes {
+    debug { applicationIdSuffix ".debug" }
+    release {
+      // Nothing to shrink: no third-party libraries, and the UI is an asset.
+      minifyEnabled false
+      if (keystorePropsFile.exists()) {
+        signingConfig signingConfigs.release
+      }
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+
+// No dependencies: the UI is the web build in assets/www, and the rest is
+// framework Java in NativeBridge.
+dependencies { }
